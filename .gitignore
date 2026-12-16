@@ -3,3 +3,4 @@
 __pycache__/
 *.pyc
 evals/last_run.json
+reviews.db
