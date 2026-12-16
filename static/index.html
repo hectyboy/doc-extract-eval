@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Doc Extract & Review</title>
+  <style>
+    :root {
+      --bg: #0f1117; --card: #171a23; --border: #262b38;
+      --text: #e6e9f2; --muted: #949db2; --accent: #3b82f6;
+      --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.45;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 18px 60px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .sub { color: var(--muted); font-size: 0.88rem; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    .kpi-val.warn { color: var(--amber); }
+    .kpi-val.ok { color: var(--green); }
+    textarea {
+      width: 100%; min-height: 120px; background: #0c0e14; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.85rem;
+    }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    button, .btn-link {
+      background: var(--accent); color: #fff; border: 0; border-radius: 7px;
+      padding: 8px 14px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.ghost, .btn-link.ghost { background: #232838; color: var(--text); }
+    button.ok { background: #166534; }
+    button.bad { background: #991b1b; }
+    input[type="file"] { color: var(--muted); font-size: 0.85rem; }
+    input[type="text"] {
+      background: #0c0e14; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 8px; font-size: 0.82rem; width: 220px;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 22px 0 12px; }
+    .tab { background: #1c202d; color: var(--muted); border: 1px solid var(--border); }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .banner { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 0.86rem; display: none; }
+    .banner.err { background: #3b1318; border: 1px solid var(--red); color: #fecaca; display: block; }
+    .banner.ok { background: #102a1d; border: 1px solid var(--green); color: #bbf7d0; display: block; }
+    .inv-list { display: flex; flex-direction: column; gap: 12px; }
+    .inv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 600; text-transform: uppercase;
+    }
+    .b-auto_approved, .b-approved { background: #143622; color: #86efac; }
+    .b-pending_review { background: #3d2809; color: #fcd34d; }
+    .b-rejected { background: #3b1318; color: #fca5a5; }
+    .b-esc { background: #2d1f47; color: #d8b4fe; }
+    .meta { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+    .issues { background: #2c1317; border-left: 3px solid var(--red); padding: 8px 10px; margin-top: 10px; font-size: 0.83rem; color: #fecaca; border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Doc Extract & Human Review</h1>
+        <div class="sub">Haiku 5.5 &rarr; Deterministic Math Gate &rarr; Sonnet 5.5 Escalation + ntfy Alerts</div>
+      </div>
+      <a class="btn-link ghost" href="/api/invoices/export.csv">Export CSV</a>
+    </header>
+
+    <section class="kpis">
+      <div class="card"><div class="kpi-label">Total Processed</div><div class="kpi-val" id="k-total">0</div></div>
+      <div class="card"><div class="kpi-label">Pending Review</div><div class="kpi-val warn" id="k-pending">0</div></div>
+      <div class="card"><div class="kpi-label">Auto-Approved</div><div class="kpi-val ok" id="k-auto">0</div></div>
+      <div class="card"><div class="kpi-label">Total API Spend</div><div class="kpi-val" id="k-cost">$0.0000</div><div class="meta" id="k-lat">Avg: 0 ms</div></div>
+    </section>
+
+    <section class="card">
+      <form id="extract-form">
+        <div class="row" style="margin-top:0; margin-bottom:10px; justify-content:space-between;">
+          <input type="file" id="file-input" accept=".pdf,.txt,.md,.csv" />
+          <div class="row" style="margin-top:0;">
+            <button type="button" class="ghost" id="btn-clean">Load Clean Sample</button>
+            <button type="button" class="ghost" id="btn-bad">Load Math-Error Sample</button>
+          </div>
+        </div>
+        <textarea id="raw-text" placeholder="Or paste raw invoice / receipt text here..."></textarea>
+        <div class="row">
+          <button type="submit" id="btn-submit">Extract Invoice</button>
+          <span class="sub" id="status-msg"></span>
+        </div>
+        <div id="banner" class="banner"></div>
+      </form>
+    </section>
+
+    <div class="tabs">
+      <button class="tab active" data-status="all">All</button>
+      <button class="tab" data-status="pending_review">Pending Review</button>
+      <button class="tab" data-status="auto_approved">Auto-Approved</button>
+      <button class="tab" data-status="approved">Human Approved</button>
+      <button class="tab" data-status="rejected">Rejected</button>
+    </div>
+
+    <section id="inv-list" class="inv-list"></section>
+  </div>
+
+  <script>
+    const CLEAN_SAMPLE = `NORTHSTAR HARDWARE SUPPLY
+Invoice #: NS-2026-4419 | Date: 12/10/2026
+- 4x Stainless Steel Brackets @ $12.50 = $50.00
+- 2x Heavy Duty Mounting Kit @ $35.00 = $70.00
+Subtotal: $120.00 | Discount: -$10.00 | Sales Tax: $8.80
+TOTAL DUE: $118.80`;
+
+    const BAD_SAMPLE = `APEX FREIGHT LOGISTICS
+Inv #AF-9902 | Date: 2026-12-11
+- Pallet Handling (qty 3) @ $45.00 = $135.00
+- Fuel Surcharge (flat) = $22.50
+Subtotal: $157.50 | Tax: $0.00
+TOTAL DUE: $167.50`;
+
+    let activeFilter = "all";
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+    function setBanner(msg, type = "") {
+      const el = document.getElementById("banner");
+      el.className = type ? `banner ${type}` : "banner";
+      el.textContent = msg;
+    }
+
+    function renderStats(s) {
+      document.getElementById("k-total").textContent = s.total_docs;
+      document.getElementById("k-pending").textContent = s.pending_review;
+      document.getElementById("k-auto").textContent = s.auto_approved;
+      document.getElementById("k-cost").textContent = `$${Number(s.total_cost_usd).toFixed(5)}`;
+      document.getElementById("k-lat").textContent = `Avg: ${s.avg_latency_ms} ms | Escalated: ${s.escalated_docs}`;
+    }
+
+    function renderInvoices(items) {
+      const root = document.getElementById("inv-list");
+      if (!items.length) {
+        root.innerHTML = `<div class="card sub">No invoices in this view yet.</div>`;
+        return;
+      }
+      root.innerHTML = items.map((inv) => {
+        const lineRows = (inv.extraction.line_items || []).map((li) => `
+          <tr>
+            <td>${esc(li.description)}</td>
+            <td class="num">${esc(li.quantity)}</td>
+            <td class="num">${Number(li.unit_price).toFixed(2)}</td>
+            <td class="num">${Number(li.line_total).toFixed(2)}</td>
+          </tr>`).join("");
+
+        const issuesHtml = inv.issues.length
+          ? `<div class="issues"><strong>Math Gate Flags:</strong><br>${inv.issues.map(esc).join("<br>")}</div>`
+          : "";
+
+        const reviewControls = inv.status === "pending_review"
+          ? `<div class="row">
+               <input type="text" id="note-${inv.id}" placeholder="Reviewer note (optional)" />
+               <button class="ok" onclick="submitReview(${inv.id}, 'approved')">Approve</button>
+               <button class="bad" onclick="submitReview(${inv.id}, 'rejected')">Reject</button>
+             </div>`
+          : (inv.reviewer_note ? `<div class="meta">Reviewer note: ${esc(inv.reviewer_note)}</div>` : "");
+
+        return `
+          <article class="card">
+            <div class="inv-head">
+              <div>
+                <strong>#${inv.id} &middot; ${esc(inv.vendor_name)}</strong>
+                <span class="badge b-${esc(inv.status)}">${esc(inv.status.replace("_", " "))}</span>
+                ${inv.escalated ? `<span class="badge b-esc">Sonnet Escalated</span>` : ""}
+                <div class="meta">
+                  Source: ${esc(inv.source_name)} &middot;
+                  Inv #: ${esc(inv.invoice_number || "N/A")} &middot;
+                  Date: ${esc(inv.invoice_date || "N/A")} &middot;
+                  Model: ${esc(inv.model_used)} &middot;
+                  Cost: $${Number(inv.cost_usd).toFixed(5)} &middot;
+                  ${inv.latency_ms} ms
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:1.25rem; font-weight:700;">${Number(inv.total).toFixed(2)} ${esc(inv.currency)}</div>
+                <div class="meta">Sub ${Number(inv.subtotal).toFixed(2)} | Tax ${Number(inv.tax).toFixed(2)} | Disc -${Number(inv.discount).toFixed(2)}</div>
+              </div>
+            </div>
+            ${issuesHtml}
+            <table>
+              <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Line Total</th></tr></thead>
+              <tbody>${lineRows}</tbody>
+            </table>
+            ${reviewControls}
+          </article>`;
+      }).join("");
+    }
+
+    async function loadData() {
+      const resp = await fetch(`/api/invoices?status=${encodeURIComponent(activeFilter)}`);
+      const data = await resp.json();
+      renderStats(data.stats);
+      renderInvoices(data.invoices);
+    }
+
+    async function submitReview(id, status) {
+      const noteEl = document.getElementById(`note-${id}`);
+      const resp = await fetch(`/api/invoices/${id}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, reviewer_note: noteEl ? noteEl.value : "" })
+      });
+      if (!resp.ok) {
+        const err = await resp.json();
+        setBanner(err.detail || "Review update failed.", "err");
+        return;
+      }
+      setBanner(`Invoice #${id} marked as ${status}.`, "ok");
+      await loadData();
+    }
+
+    document.getElementById("btn-clean").onclick = () => {
+      document.getElementById("file-input").value = "";
+      document.getElementById("raw-text").value = CLEAN_SAMPLE;
+    };
+    document.getElementById("btn-bad").onclick = () => {
+      document.getElementById("file-input").value = "";
+      document.getElementById("raw-text").value = BAD_SAMPLE;
+    };
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeFilter = btn.dataset.status;
+        loadData();
+      };
+    });
+
+    document.getElementById("extract-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btn-submit");
+      const statusMsg = document.getElementById("status-msg");
+      const fileInput = document.getElementById("file-input");
+      const rawText = document.getElementById("raw-text").value;
+
+      const form = new FormData();
+      if (fileInput.files.length > 0) form.append("file", fileInput.files[0]);
+      form.append("raw_text", rawText);
+
+      btn.disabled = true;
+      statusMsg.textContent = "Running Haiku -> Math Gate -> Sonnet (if needed)...";
+      setBanner("");
+
+      try {
+        const resp = await fetch("/api/extract", { method: "POST", body: form });
+        const data = await resp.json();
+        if (!resp.ok) {
+          setBanner(data.detail || "Extraction failed.", "err");
+        } else {
+          const inv = data.invoice;
+          const alertNote = inv.status === "pending_review" ? " Push alert dispatched to phone." : "";
+          setBanner(`Extracted #${inv.id} (${inv.vendor_name}) via ${inv.model_used} for $${Number(inv.cost_usd).toFixed(5)}.${alertNote}`, "ok");
+          document.getElementById("raw-text").value = "";
+          fileInput.value = "";
+          await loadData();
+        }
+      } catch (err) {
+        setBanner(`Network error: ${err.message}`, "err");
+      } finally {
+        btn.disabled = false;
+        statusMsg.textContent = "";
+      }
+    };
+
+    loadData();
+  </script>
+</body>
+</html>
