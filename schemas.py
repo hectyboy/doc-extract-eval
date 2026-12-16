@@ -16,10 +16,14 @@ class LineItem(BaseModel):
 class InvoiceExtraction(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    ambiguity_notes: str = Field(
+        default="",
+        description="Brief 1-sentence note on currency, date format (MM/DD vs DD/MM), OCR noise, or math issues",
+    )
     vendor_name: str = Field(description="Seller or merchant name")
+    currency: str = Field(default="USD", description="3-letter ISO currency code")
     invoice_number: str | None = Field(default=None, description="Invoice or receipt ID if present")
     invoice_date: str | None = Field(default=None, description="ISO date YYYY-MM-DD if present")
-    currency: str = Field(default="USD", description="3-letter ISO currency code")
     line_items: list[LineItem] = Field(description="All itemized charges listed on the document")
     subtotal: float = Field(description="Subtotal before tax and discounts")
     tax: float = Field(default=0.0, description="Total tax amount (0.0 if none)")
@@ -28,11 +32,6 @@ class InvoiceExtraction(BaseModel):
     confidence: Literal["high", "medium", "low"] = Field(
         description="Extraction confidence based on document clarity"
     )
-    ambiguity_notes: str = Field(
-        default="",
-        description="Brief note on illegible text, missing fields, or conflicting numbers",
-    )
-
 
 class ValidationReport(BaseModel):
     passed: bool
@@ -77,8 +76,9 @@ def validate_invoice(invoice: InvoiceExtraction, tolerance: float = 0.02) -> Val
         )
 
     passed = len(issues) == 0
-    should_escalate = (not passed) or (invoice.confidence != "high")
-
+    
+    should_escalate = (not passed) or (invoice.confidence == "low")
+    
     return ValidationReport(
         passed=passed,
         issues=issues,
